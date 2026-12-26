@@ -269,3 +269,14 @@ class TestIndexAndSearch:
         self._seed(kb_dir)
         db = ensure_index(kb_dir)
         assert db == fts_db_path(kb_dir) and db.exists()
+
+
+def test_partial_match_finds_other_case_after_literal_matches(tmp_path):
+    kb_dir = _make_kb(tmp_path)
+    (kb_dir / "wiki" / "concepts" / "key.md").write_text("Новый ключ и ключица.", encoding="utf-8")
+    (kb_dir / "wiki" / "concepts" / "server.md").write_text("Сервер работает.", encoding="utf-8")
+    assert [hit["path"] for hit in search(kb_dir, "ключа отсутствует")] == ["concepts/key.md"]
+    assert [hit["path"] for hit in search(kb_dir, "ключа сервер")] == [
+        "concepts/server.md",
+        "concepts/key.md",
+    ]

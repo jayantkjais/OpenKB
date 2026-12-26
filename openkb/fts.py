@@ -429,10 +429,10 @@ def search(kb_dir: Path, query: str, limit: int = 8) -> list[dict]:
         and_expr, or_expr, terms = _fts_expr(query)
         if not and_expr:
             return []
-        forms_expr = _fts_expr(query, other_forms=True)[0]
+        forms_expr, forms_or_expr, _ = _fts_expr(query, other_forms=True)
         rows = _match(con, and_expr, limit)
         # Then pages that have all the words in any form, then pages with some of them.
-        for expr in (forms_expr, or_expr):
+        for expr in (forms_expr, or_expr, forms_or_expr):
             if len(rows) < limit and expr != and_expr:
                 found = {row[0] for row in rows}
                 rows += [row for row in _match(con, expr, limit) if row[0] not in found]
