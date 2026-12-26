@@ -40,6 +40,11 @@ test drives yet are named under "Not covered". Source:
   half is driven (`watch/start` asserted) and the delete-arming prompt (the
   type-the-name confirmation appears; deletion itself is never executed —
   see Not covered).
+- **Small findings (#586)** — `frontend/e2e/web-small-findings.spec.ts`: the
+  chat (scrolling, line breaks, typing and focus during an answer, the session
+  of stopped and failed turns (also after a reload), the source panel, a result made again),
+  errors of the knowledge base pages, the page in the address, a typed API key
+  and the local time of a session.
 - **Settings tabs** — Model (fields, inline threshold validation, minimal
   RFC-7386 save patch asserted exactly), General (language combobox, entity
   vocabulary chips, KB root), Data sources (honest "connect from a KB" note +
@@ -89,7 +94,8 @@ parentheses against `frontend/e2e/`:
   `frontend/e2e/pictures.spec.ts` opens the reader to check its pictures.
 - **watch stop** (`POST /api/v1/watch/stop`) — the Stop button is only counted.
 - **chat slash-command artifacts** (`POST /api/v1/deck`, `POST /api/v1/skill`,
-  `POST /api/v1/query`, `POST /api/v1/graph`) — no slash command is ever sent.
+  `POST /api/v1/query`, `POST /api/v1/graph`) — `/deck` and `/visualize` are
+  sent only to check that the open panel is loaded again (#586); `/skill` never.
 
 Harness gaps to close before these can be added: `mockApi` has no route for
 `POST /api/v1/kb/delete` or the `/api/v1/connectors*` endpoints — those fall
