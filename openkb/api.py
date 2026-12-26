@@ -27,11 +27,17 @@ from fastapi.responses import FileResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from openkb.agent.chat import build_chat_session_agent, iter_chat_turn_events
-from openkb.agent.chat_session import delete_session, list_sessions, load_session
+from openkb.agent.chat_session import (
+    delete_session,
+    keep_unfinished_turn,
+    list_sessions,
+    load_session,
+)
 from openkb.agent.query import build_run_config_from_bundle, run_query
 from openkb.api_config import apply_kb_config_patch, read_kb_config
 from openkb.api_config_router import config_router
 from openkb.api_connectors_router import connectors_router
+from openkb.api_deck_skill import _stream_deck, _stream_skill
 from openkb.api_documents_router import documents_router
 from openkb.api_errors import relative_path, server_error
 from openkb.api_graph import graph_router
@@ -50,11 +56,9 @@ from openkb.api_helpers import (
     _save_query_answer,
     _stream_add_uploads,
     _stream_chat,
-    _stream_deck,
     _stream_query,
     _stream_recompile,
     _stream_remove,
-    _stream_skill,
     _stream_watch_events,
     _write_add_uploads,
     require_bearer_token,
@@ -336,10 +340,15 @@ def create_app() -> FastAPI:
         try:
             answer = ""
             append_log(kb_dir / "wiki", "query", request.message)
-            agent = build_chat_session_agent(kb_dir, session, bundle=bundle)
-            async for event in iter_chat_turn_events(
-                agent, session, request.message, run_config=run_config, config=config
-            ):
+
+            def turn() -> Any:
+                agent = build_chat_session_agent(kb_dir, session, bundle=bundle)
+                return iter_chat_turn_events(
+                    agent, session, request.message, run_config=run_config, config=config
+                )
+
+            # Like a streamed turn, one that fails is saved (#723).
+            async for event in keep_unfinished_turn(turn, session, request.message):
                 if event["event"] == "final":
                     answer = event["data"]["answer"]
         except Exception as exc:
@@ -520,9 +529,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=error_code, detail=error_message)
         return RecompileResponse(
             status=result.get("status", "done"),
-            total=result.get("total", 0),
-            recompiled=result.get("recompiled", 0),
-            skipped=result.get("skipped", 0),
+            **{key: result.get(key, 0) for key in ("total", "recompiled", "partial", "skipped")},
             docs=result.get("docs", []),
             targets=targets,
             candidates=candidates,
